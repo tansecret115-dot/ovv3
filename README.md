@@ -100,3 +100,16 @@ Do **not** expect the pseudocode corpus to compile. Treat it as documentation of
 
 No license has been chosen yet. Until a `LICENSE` file is added, all rights are reserved
 by the author. (If you want this to be permissive, add e.g. an MIT or Apache-2.0 file.)
+
+## CI note
+
+`extras/github-build-workflow.yml` is the GitHub Actions build matrix
+(Windows/Linux/macOS). It is kept outside `.github/workflows/` because the
+current push token lacks the `workflow` scope. To enable CI:
+
+```sh
+gh auth refresh -s workflow
+mkdir -p .github/workflows
+git mv extras/github-build-workflow.yml .github/workflows/build.yml
+git commit -m "enable CI" && git push
+```
