@@ -11,12 +11,15 @@ else()
 endif()
 
 add_executable(ovv3 src/ovv3.c src/engine.c)
+add_executable(tved src/tved.c)
 
 if(UNIX)
   target_link_libraries(ovv3 m)
+  target_link_libraries(tved m)
 endif()
 
 install(TARGETS ovv3 RUNTIME DESTINATION bin)
 
 enable_testing()
 add_test(NAME version COMMAND ovv3 version)
+add_test(NAME tved_version COMMAND tved version)

@@ -3,11 +3,14 @@
 A clean-room, from-scratch reimplementation effort for **Sonic Foundry VEGAS Video 3.0
 (Build 76)**, based on the findings of the **OVV3S** reverse-engineering project.
 
-This repository contains buildable tooling and the beginning of the OVV3 engine:
+This repository contains the OVV3 engine and tooling:
 
-- an original C implementation of the VEGAS RIFF64 `.veg` container reader;
-- an original C **video engine seed** that renders its own project format with
-  **keyframed parameters** and a set of built-in image effects;
+- **`tved` — the OVV3 engine.** A text-driven video editor that renders with ffmpeg.
+  It imports **VEGAS 3.0 projects** directly (`tved import` / `tved veginfo`),
+  maps the VEGAS 3.0 video effects it knows to native effects, and renders
+  to MP4. VEGAS 4.0+ features are deliberately **not** supported.
+- **`ovv3`** — a format CLI: RIFF64 `.veg` dumper, effect CLSID lister and a small
+  self-contained engine (keyframed parameters, built-in effects, AVI output).
 - build scripts for **Windows, Linux and macOS**.
 
 > **Important:** this repository contains **no original VEGAS code, binaries or datasets**.
@@ -28,9 +31,9 @@ ovv3/
 ├── build.bat                   Windows (cmd) build script
 ├── build.ps1                   Windows (PowerShell) build script
 ├── src/
-│   ├── ovv3.c                  CLI: .veg dump/effects/info + render command
-│   ├── engine.c                OVV3 engine: image buffers, keyframes, effects,
-│   │                           timeline renderer, uncompressed AVI writer
+│   ├── tved.c                  the OVV3 engine (text-driven editor + VEGAS 3 import)
+│   ├── ovv3.c                  CLI: .veg dump/effects/info + small AVI renderer
+│   ├── engine.c                ovv3 CLI engine: keyframes, effects, AVI writer
 │   └── engine.h
 ├── tools/                      Python reference parsers
 ├── docs/VEG-FORMAT.md          confirmed .veg container findings
@@ -61,7 +64,33 @@ build.bat               :: tries cmake, then cl, then MinGW gcc
 
 Requires CMake, MSVC, or MinGW-w64. No external libraries.
 
-## Usage
+## Usage — the OVV3 engine (`tved`)
+
+```text
+tved new      PROJECT                  write a commented example project
+tved check    PROJECT                  validate and print every clip
+tved timeline PROJECT [WIDTH]          draw the tracks as text
+tved frame    PROJECT TIME OUT.png     render one frame (fast preview)
+tved render   PROJECT -o OUT.mp4       render (needs ffmpeg)
+tved import   PROJECT.veg [-o OUT.tved] [--media-dir DIR] [--no-fx]
+tved veginfo  PROJECT.veg              inspect a VEGAS 3.0 project
+tved version
+```
+
+Import a genuine VEGAS 3.0 project and render it:
+
+```sh
+tved veginfo project.veg
+tved import project.veg -o project.tved --media-dir /path/to/media
+tved render project.tved -o out.mp4
+```
+
+Everything below the import is honest about its limits: the VEGAS 3.0 effect
+*mappings* are by CLSID against effects confirmed in the VEGAS 3.0 binaries, but
+the effect **parameter values** inside `.veg` are not decoded yet, so mapped
+effects use conservative defaults. See `docs/VEGAS3-IMPORT.md`.
+
+## Usage — the format CLI (`ovv3`)
 
 ```text
 ovv3 dump    <file.veg>        print the RIFF64 chunk tree
@@ -70,15 +99,6 @@ ovv3 info    <file.veg>        project summary: tracks, events, effects, media p
 ovv3 render  <p.ovv3proj> -o <out.avi|dir>
 ovv3 effects-list              list built-in engine effects
 ovv3 version
-```
-
-`info` works on genuine VEGAS 3.0 projects, e.g. it extracts media references:
-
-```
-$ ovv3 info project.veg
-  form:   46c429ef-904a-11d2-8722-00c04f8edb8a
-  media: C:\users\...\hum_01.wav
-  tracks: 2   events: 2   effects: 2   media refs: 3
 ```
 
 ## The engine
@@ -93,26 +113,26 @@ The engine renders its own text project format (`.ovv3proj`, see `examples/`):
 
 ## Honest status and roadmap
 
-**What works today:** `.veg` structure parsing and media-reference extraction; the OVV3
-engine rendering its own projects with keyframes and effects.
+**What works today:**
 
-**What does not work yet:** the engine cannot import and render `.veg` directly. Doing so
-is blocked on reverse-engineering work that has not been completed:
+- VEGAS 3.0 import: tracks, clips, media references, generators, pan/crop keyframes,
+  effect CLSIDs, and the audio event pitch ratio (decoded as part of this work);
+  mapped effects render through ffmpeg.
+- `tved` as a standalone editor (text projects, keyframed pan/crop, colour/audio/
+  video effects, chunked parallel render).
+- `ovv3` format tooling and its small self-contained AVI engine.
 
-1. **Event timing** — the timebase/units of track events are not decoded.
-2. **Keyframe encoding** — VEGAS automation/keyframe structures in `.veg` are not decoded.
-3. **Effect parameters** — the parameter semantics of the original effects are unknown
-   (raw parameter blocks were recovered, meanings were not).
-4. **Media decoding** — VEGAS projects reference compressed media (e.g. WMV); the engine
-   currently decodes only PPM images.
+**What is still missing:**
 
-The effects implemented here are original OVV3 implementations with OVV3-defined
-parameters. They are **not** exact reproductions of the VEGAS effects, and this repository
-does not claim that they are.
+1. **Effect parameter values** — the `.veg` effect blocks store parameter data whose
+   semantics are not decoded; mapped effects currently use default values.
+2. **Full effect coverage** — several confirmed VEGAS 3.0 effects (HSL Adjust,
+   Levels, transitions, generators, …) are recognised but not mapped yet.
+3. **VEGAS 4.0+ features** — intentionally unsupported.
+4. **Media decoding** — delegated to ffmpeg (a documented runtime dependency).
 
-The long-term path to a full rebuild is: decode the remaining format semantics, then
-reimplement each subsystem (mixer, compositor, effect hosts, codecs) as clean-room code and
-verify it against reference renders.
+`tved`'s effect implementations are clean-room; this repository does not claim
+pixel-exact reproduction of the original VEGAS effects.
 
 ## License
 

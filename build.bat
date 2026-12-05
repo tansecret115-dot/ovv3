@@ -23,18 +23,24 @@ where cl >nul 2>nul
 if %ERRORLEVEL%==0 (
   echo -- using MSVC cl
   if not exist build mkdir build
-  cl /nologo /std:c11 /W4 /O2 /Fe:build\ovv3.exe src\ovv3.c
+  cl /nologo /std:c11 /W4 /O2 /Fe:build\ovv3.exe src\ovv3.c src\engine.c
+  if errorlevel 1 goto :fail
+  cl /nologo /std:c11 /W4 /O2 /Fe:build\tved.exe src\tved.c
   if errorlevel 1 goto :fail
   build\ovv3.exe version
+  build\tved.exe version
   goto :eof
 )
 
 where gcc >nul 2>nul
 if %ERRORLEVEL%==0 (
   echo -- using MinGW gcc
-  gcc -std=c11 -O2 -Wall -Wextra -o ovv3.exe src\ovv3.c
+  gcc -std=c11 -O2 -Wall -Wextra -o ovv3.exe src\ovv3.c src\engine.c
+  if errorlevel 1 goto :fail
+  gcc -std=c11 -O2 -Wall -Wextra -o tved.exe src\tved.c
   if errorlevel 1 goto :fail
   ovv3.exe version
+  tved.exe version
   goto :eof
 )
 

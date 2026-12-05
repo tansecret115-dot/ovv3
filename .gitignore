@@ -2,6 +2,8 @@
 build/
 ovv3
 ovv3.exe
+tved
+tved.exe
 *.o
 *.obj
 *.pdb

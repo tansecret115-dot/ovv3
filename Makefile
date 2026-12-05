@@ -13,21 +13,28 @@ else
 endif
 
 TARGET  := ovv3
+TARGET2 := tved
 SRC     := src/ovv3.c src/engine.c
+SRC2    := src/tved.c
 
 ifeq ($(OS),Windows_NT)
-  TARGET := ovv3.exe
+  TARGET  := ovv3.exe
+  TARGET2 := tved.exe
 endif
 
-all: $(TARGET)
+all: $(TARGET) $(TARGET2)
 
 $(TARGET): $(SRC)
 	$(CC) $(CFLAGS) -o $@ $(SRC) $(LDFLAGS)
 
-test: $(TARGET)
+$(TARGET2): $(SRC2)
+	$(CC) $(CFLAGS) -o $@ $(SRC2) $(LDFLAGS)
+
+test: $(TARGET) $(TARGET2)
 	./$(TARGET) version
+	./$(TARGET2) version
 
 clean:
-	rm -f ovv3 ovv3.exe
+	rm -f ovv3 ovv3.exe tved tved.exe
 
 .PHONY: all test clean
