@@ -43,6 +43,36 @@ Min/Max, transitions such as Dissolve/Wipe/Push/Zoom/Squeeze, generators) are
 recognised by name and reported as *not mapped yet*; unknown CLSIDs are reported
 as unknown/4.0+ and skipped.
 
+## Effect parameter payloads (progress)
+
+The `1af0e4e6-…` chunk is a `tSFVIDEOFILTERCACHE` (confirmed from the
+`vegas30.exe` chunk dispatchers and `tSFVIDEOFILTERCACHE::Create` in
+`vegas30k.dll` @ `0x010271f0`). Its header is:
+
+```
+uint32 declared_size            (52 in every VEGAS 3.0 sample)
+  16 bytes   effect CLSID
+  8 dwords   header fields (F0..F7)
+  ...        keyframe / cache data
+```
+
+`F0` is the size of the effect's serialized transform-parameter payload, which
+immediately follows the header. Extracted so far (all from genuine projects):
+
+| Effect | payload | observed values |
+|---|---:|---|
+| Invert | 8 | `1.0` |
+| Quick Blur | 8 | `1.0` |
+| HSL Adjust | 24 | `0.5, 1.0, 1.0` |
+| Mirror | 28 | floats `0.5, 0.5, 0.0` |
+| Swirl | 48 | `1.0, 0.0, …` |
+| Wave | 48 | `5.4, 5.4, 0.05, 0.05, 0.0, 0.0` and `0.0, 0.0, 0.5, 0.5, 0.0, 2π` |
+| Mask Generator | 48 | `1` + `1.0, 1.0` |
+
+These payloads are the effect's real parameter values — importing them into
+tved is the next step; the mapping from fields to named parameters is not
+confirmed yet, so tved keeps conservative defaults.
+
 ## Removed VEGAS 4.0+ support
 
 - **Take pitch chunk** (`b66a95ce-…`, "Vegas 4 take pitch"): not present in
