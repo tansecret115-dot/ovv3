@@ -1,0 +1,10 @@
+# build artifacts
+build/
+ovv3
+ovv3.exe
+*.o
+*.obj
+*.pdb
+# OS noise
+.DS_Store
+Thumbs.db

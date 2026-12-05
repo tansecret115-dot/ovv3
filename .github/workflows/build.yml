@@ -1,0 +1,41 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (cmake)
+        run: cmake -S . -B build
+
+      - name: Build (cmake)
+        run: cmake --build build --config Release
+
+      - name: Smoke test (unix)
+        if: runner.os != 'Windows'
+        run: ./build/ovv3 version
+
+      - name: Smoke test (windows)
+        if: runner.os == 'Windows'
+        run: .\build\Release\ovv3.exe version
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ovv3-${{ runner.os }}
+          path: |
+            build/ovv3
+            build/Release/ovv3.exe
+          if-no-files-found: ignore
