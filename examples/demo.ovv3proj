@@ -1,0 +1,12 @@
+# OVV3 engine demo project
+#   ovv3 render examples/demo.ovv3proj -o demo.avi
+size 320 240
+fps 15
+duration 2.0
+
+layer type=pattern pattern=gradient start=0 end=2
+effect wave amp=6 wavelength=48
+
+layer type=pattern pattern=checker start=0 end=2
+effect swirl angle=0@0,360@1,0@2 smooth
+effect blur radius=1

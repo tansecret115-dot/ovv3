@@ -3,13 +3,16 @@
 A clean-room, from-scratch reimplementation effort for **Sonic Foundry VEGAS Video 3.0
 (Build 76)**, based on the findings of the **OVV3S** reverse-engineering project.
 
-This repository is a *seed*: it contains buildable tooling and the first working component
-(an original C implementation of the VEGAS RIFF64 `.veg` container reader), plus the
-build system to compile it on **Windows, Linux and macOS**.
+This repository contains buildable tooling and the beginning of the OVV3 engine:
+
+- an original C implementation of the VEGAS RIFF64 `.veg` container reader;
+- an original C **video engine seed** that renders its own project format with
+  **keyframed parameters** and a set of built-in image effects;
+- build scripts for **Windows, Linux and macOS**.
 
 > **Important:** this repository contains **no original VEGAS code, binaries or datasets**.
-> The enormous Ghidra pseudocode corpus produced during the reverse-engineering project is
-> *not* published here, because it is decompiler output derived from licensed third-party
+> The Ghidra pseudocode corpus produced during the reverse-engineering project is *not*
+> published here, because it is decompiler output derived from licensed third-party
 > binaries. VEGAS Video 3.0 is copyright Sonic Foundry / MAGIX. This project is an
 > independent interoperability effort and is not affiliated with or endorsed by them.
 
@@ -25,13 +28,14 @@ ovv3/
 ├── build.bat                   Windows (cmd) build script
 ├── build.ps1                   Windows (PowerShell) build script
 ├── src/
-│   └── ovv3.c                  the seed implementation (C11, no dependencies)
-├── tools/
-│   ├── parse_veg.py            reference RIFF64 .veg tree parser (Python)
-│   └── disasm2pseudo.py        annotated disassembly renderer (Python)
-├── docs/
-│   └── VEG-FORMAT.md           confirmed .veg container findings
-└── .github/workflows/build.yml CI build matrix (Windows/Linux/macOS)
+│   ├── ovv3.c                  CLI: .veg dump/effects/info + render command
+│   ├── engine.c                OVV3 engine: image buffers, keyframes, effects,
+│   │                           timeline renderer, uncompressed AVI writer
+│   └── engine.h
+├── tools/                      Python reference parsers
+├── docs/VEG-FORMAT.md          confirmed .veg container findings
+├── examples/demo.ovv3proj      engine demo (keyframes + effects)
+└── extras/github-build-workflow.yml
 ```
 
 ## Build
@@ -41,7 +45,7 @@ ovv3/
 ```sh
 ./build.sh              # tries cmake, then make, then cc/gcc/clang
 # or:
-make                    # plain make
+make
 cmake -S . -B build && cmake --build build
 ```
 
@@ -52,64 +56,65 @@ build.bat               :: tries cmake, then cl, then MinGW gcc
 ```
 
 ```powershell
-.\build.ps1             # PowerShell version
+.\build.ps1
 ```
 
-or manually:
+Requires CMake, MSVC, or MinGW-w64. No external libraries.
 
-```bat
-cmake -S . -B build
-cmake --build build --config Release
-build\Release\ovv3.exe version
-```
-
-Requires either CMake, MSVC (Visual Studio / Build Tools), or MinGW-w64.
-The program itself has **no external dependencies** — it is a single C file.
-
-### Usage
+## Usage
 
 ```text
-ovv3 dump    <file.veg>    print the RIFF64 chunk tree
-ovv3 effects <file.veg>    list video-effect CLSIDs and parameter sizes
+ovv3 dump    <file.veg>        print the RIFF64 chunk tree
+ovv3 effects <file.veg>        list video-effect CLSIDs
+ovv3 info    <file.veg>        project summary: tracks, events, effects, media paths
+ovv3 render  <p.ovv3proj> -o <out.avi|dir>
+ovv3 effects-list              list built-in engine effects
 ovv3 version
 ```
 
-## Roadmap to a full rebuild
+`info` works on genuine VEGAS 3.0 projects, e.g. it extracts media references:
 
-The reverse-engineering project produced ~68,890 decompiled functions from the original
-binaries. Those are **Ghidra pseudocode, not compilable source**, so VEGAS cannot simply be
-"rebuilt" from them. A realistic reconstruction is a staged, clean-room effort:
+```
+$ ovv3 info project.veg
+  form:   46c429ef-904a-11d2-8722-00c04f8edb8a
+  media: C:\users\...\hum_01.wav
+  tracks: 2   events: 2   effects: 2   media refs: 3
+```
 
-1. **Data formats first (current stage).** Reimplement the project container, media
-   handling and effect serialization against the documented format. `src/ovv3.c` begins
-   this for the RIFF64 container.
-2. **Reimplement modular subsystems.** Audio mixer/transport, video compositor, effect
-   hosts, file-format plug-ins. Each subsystem maps to a set of documented functions in
-   the reverse-engineering corpus and is rewritten independently.
-3. **Effect compatibility.** Video effects are DirectX Transforms identified by CLSID;
-   audio effects use the integer-ID system. Reimplementations must reproduce observed
-   parameter behaviour and output.
-4. **Regression testing.** Compare reimplemented output (pixel/audio) against the
-   reference renders produced during analysis.
-5. **Repeat until feature parity.** This is a long-term, multi-month effort comparable to
-   reimplementing a non-linear editor.
+## The engine
 
-Do **not** expect the pseudocode corpus to compile. Treat it as documentation of behaviour.
+The engine renders its own text project format (`.ovv3proj`, see `examples/`):
+
+- **Layers:** solid colour, built-in test patterns (checker/gradient/bars), or PPM images.
+- **Keyframes:** per-parameter key tracks with `hold`, `linear`, and `smooth`
+  (Catmull-Rom) interpolation.
+- **Effects:** invert, grayscale, mirror, swirl, wave, blur.
+- **Output:** uncompressed RGB AVI (`-o out.avi`) or PPM frame sequences (`-o dir/`).
+
+## Honest status and roadmap
+
+**What works today:** `.veg` structure parsing and media-reference extraction; the OVV3
+engine rendering its own projects with keyframes and effects.
+
+**What does not work yet:** the engine cannot import and render `.veg` directly. Doing so
+is blocked on reverse-engineering work that has not been completed:
+
+1. **Event timing** — the timebase/units of track events are not decoded.
+2. **Keyframe encoding** — VEGAS automation/keyframe structures in `.veg` are not decoded.
+3. **Effect parameters** — the parameter semantics of the original effects are unknown
+   (raw parameter blocks were recovered, meanings were not).
+4. **Media decoding** — VEGAS projects reference compressed media (e.g. WMV); the engine
+   currently decodes only PPM images.
+
+The effects implemented here are original OVV3 implementations with OVV3-defined
+parameters. They are **not** exact reproductions of the VEGAS effects, and this repository
+does not claim that they are.
+
+The long-term path to a full rebuild is: decode the remaining format semantics, then
+reimplement each subsystem (mixer, compositor, effect hosts, codecs) as clean-room code and
+verify it against reference renders.
 
 ## License
 
-No license has been chosen yet. Until a `LICENSE` file is added, all rights are reserved
-by the author. (If you want this to be permissive, add e.g. an MIT or Apache-2.0 file.)
-
-## CI note
-
-`extras/github-build-workflow.yml` is the GitHub Actions build matrix
-(Windows/Linux/macOS). It is kept outside `.github/workflows/` because the
-current push token lacks the `workflow` scope. To enable CI:
-
-```sh
-gh auth refresh -s workflow
-mkdir -p .github/workflows
-git mv extras/github-build-workflow.yml .github/workflows/build.yml
-git commit -m "enable CI" && git push
-```
+No license has been chosen yet. Until a `LICENSE` file is added, all rights are reserved by
+the author. (Add e.g. MIT or Apache-2.0 if you want this to be permissive.)

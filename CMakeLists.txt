@@ -10,7 +10,11 @@ else()
   add_compile_options(-Wall -Wextra)
 endif()
 
-add_executable(ovv3 src/ovv3.c)
+add_executable(ovv3 src/ovv3.c src/engine.c)
+
+if(UNIX)
+  target_link_libraries(ovv3 m)
+endif()
 
 install(TARGETS ovv3 RUNTIME DESTINATION bin)
 
